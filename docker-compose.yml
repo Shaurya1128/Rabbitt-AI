@@ -1,0 +1,47 @@
+version: '3.9'
+
+services:
+  # ── Backend (Node.js + Express) ──────────────────────────────────────────────
+  backend:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    container_name: sia-backend
+    restart: unless-stopped
+    env_file: .env
+    environment:
+      PORT: 8000
+    ports:
+      - '8000:8000'
+    healthcheck:
+      test: [ 'CMD', 'wget', '-qO-', 'http://localhost:8000/api/health' ]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 15s
+    networks:
+      - sia-network
+
+  # ── Frontend (Next.js) ───────────────────────────────────────────────────────
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+      args:
+        NEXT_PUBLIC_API_URL: ${NEXT_PUBLIC_API_URL:-http://localhost:8000}
+    container_name: sia-frontend
+    restart: unless-stopped
+    env_file: .env
+    environment:
+      NEXT_PUBLIC_API_URL: ${NEXT_PUBLIC_API_URL:-http://localhost:8000}
+    ports:
+      - '3000:3000'
+    depends_on:
+      backend:
+        condition: service_healthy
+    networks:
+      - sia-network
+
+networks:
+  sia-network:
+    driver: bridge
